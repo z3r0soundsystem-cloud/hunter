@@ -38,14 +38,11 @@ def main():
         spline.add_spline_point(p, unreal.SplineCoordinateSpace.WORLD, update_spline=False)
     spline.update_spline()
 
-    try:
-        meta = river.get_editor_property("water_spline_metadata")
-        width_curve = meta.get_editor_property("river_width")
-        for i, w in enumerate(widths):
-            width_curve.points[i].out_val = w
+    # The width curve isn't reachable from Python, so use the C++ helper in the ForestHuntEditor module.
+    if hasattr(unreal, "ForestLandscapeLibrary") and unreal.ForestLandscapeLibrary.set_river_widths(river, widths):
         unreal.log("River widths applied")
-    except Exception as e:  # metadata API differs between engine versions
-        unreal.log_warning(f"Could not set per-point width ({e}); set width in Details panel")
+    else:
+        unreal.log_warning("Could not set per-point width; set width in Details panel")
 
     unreal.log(f"River_Main created with {len(points)} points")
 

@@ -11,6 +11,7 @@ What's in this step:
 ## 1. Open the project
 
 1. Install **Unreal Engine 5.8** from the Epic Games Launcher, and **Visual Studio 2022** with the "Game development with C++" workload.
+   On a Mac, use Xcode instead of Visual Studio, and run the engine's `Build.sh` (or open the .uproject and let it build).
 2. Install [Git LFS](https://git-lfs.com) (`git lfs install`), then clone the repo.
 3. Right-click `ForestHunt.uproject` and choose **Generate Visual Studio project files**.
 4. Double-click `ForestHunt.uproject` and click **Yes** when asked to build modules.
@@ -22,6 +23,16 @@ What's in this step:
 3. **File → Save As** `Content/Maps/L_Forest`. That's the startup map in `Config/DefaultEngine.ini`.
 
 ## 3. Import the landscape
+
+**Scripted (recommended):** the `ForestHuntEditor` module adds `unreal.ForestLandscapeLibrary.import_forest_landscape(path, location, scale)`, which does the same as Landscape mode's Import from File, including World Partition streaming proxies. Run with the level open:
+
+```python
+import unreal, os
+p = os.path.join(unreal.Paths.project_dir(), "Terrain", "Heightmap.png")
+unreal.ForestLandscapeLibrary.import_forest_landscape(p, unreal.Vector(0, 0, 16499.2), unreal.Vector(100, 100, 64.45))
+```
+
+**Manual alternative:**
 
 Open **Landscape mode (Shift+2) → Manage → New → Import from File** and use these values from `Terrain/terrain.json`:
 

@@ -7,6 +7,6 @@ public class ForestHuntEditorTarget : TargetRules
 		Type = TargetType.Editor;
 		DefaultBuildSettings = BuildSettingsVersion.Latest;
 		IncludeOrderVersion = EngineIncludeOrderVersion.Latest;
-		ExtraModuleNames.Add("ForestHunt");
+		ExtraModuleNames.AddRange(new string[] { "ForestHunt", "ForestHuntEditor" });
 	}
 }

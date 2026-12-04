@@ -9,6 +9,12 @@
 			"Type": "Runtime",
 			"LoadingPhase": "Default",
 			"AdditionalDependencies": [ "Engine", "EnhancedInput" ]
+		},
+		{
+			"Name": "ForestHuntEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [ "Engine", "Landscape", "UnrealEd" ]
 		}
 	],
 	"Plugins": [
