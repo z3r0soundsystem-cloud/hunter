@@ -50,3 +50,10 @@ Only assets with licenses that allow use in a game are added: **CC0** (no attrib
 | Tree Small 02 | Rico Cilliers | [Poly Haven](https://polyhaven.com/a/tree_small_02) | CC0 1.0 | `Content/Forest/Trees/tree_small_02` |
 | Tree Stump 01 | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/tree_stump_01) | CC0 1.0 | `Content/Forest/Trees/tree_stump_01` |
 | Tree Stump 02 | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/tree_stump_02) | CC0 1.0 | `Content/Forest/Trees/tree_stump_02` |
+| Hunting Rifle | Charlie Tinley ([Tnkii](https://sketchfab.com/Tnkii)) | [Sketchfab](https://sketchfab.com/3d-models/hunting-rifle-5df7cc598b134b1cb19d41669df05c4b) | CC BY 4.0 | `Content/ForestHunt/Models/Rifle` |
+
+**Attribution (CC BY):** This work is based on "Hunting Rifle" (https://sketchfab.com/3d-models/hunting-rifle-5df7cc598b134b1cb19d41669df05c4b) by Charlie Tinley (https://sketchfab.com/Tnkii), licensed under CC-BY-4.0 (http://creativecommons.org/licenses/by/4.0/). Changes: rescaled and reoriented in the engine.
+
+## Unreal Engine template content
+
+The hunter uses the UE5 mannequin (Manny), its rifle animations, the Shooter variant's third-person rifle anim blueprint and the template rifle (fallback), copied from the engine install by `Tools/assets/copy_template_content.py`. Epic Games content, used under the Unreal Engine EULA; not stored in this repository.

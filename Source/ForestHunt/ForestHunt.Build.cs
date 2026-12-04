@@ -8,7 +8,7 @@ public class ForestHunt : ModuleRules
 
 		PublicDependencyModuleNames.AddRange(new string[]
 		{
-			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput"
+			"Core", "CoreUObject", "Engine", "InputCore", "EnhancedInput", "AIModule", "ApplicationCore", "RenderCore"
 		});
 	}
 }
