@@ -1,0 +1,15 @@
+{
+  "_comment": "Poly Haven (CC0) assets used by the forest. folder = Content/Forest/<folder>/<id>. Fetched by download_polyhaven.py, imported by Tools/unreal/import_assets.py.",
+  "resolution": "2k",
+  "models": {
+    "Trees": ["fir_tree_01", "pine_tree_01", "island_tree_01", "island_tree_02", "island_tree_03", "tree_small_02",
+              "fir_sapling", "fir_sapling_medium", "pine_sapling_small", "pine_sapling_medium",
+              "dead_tree_trunk", "dead_tree_trunk_02", "tree_stump_01", "tree_stump_02"],
+    "Plants": ["dry_branches_medium_01", "pine_roots", "root_cluster_01", "fern_02", "nettle_plant",
+               "shrub_01", "shrub_02", "shrub_03", "shrub_04", "grass_medium_01", "grass_medium_02",
+               "moss_01", "celandine_01", "dandelion_01", "weed_plant_02"],
+    "Rocks": ["rock_moss_set_01", "rock_moss_set_02", "boulder_01", "rock_07", "rock_09", "stone_01"]
+  },
+  "textures": ["forest_leaves_04", "forest_floor", "leafy_grass", "sparse_grass", "dirt_floor",
+               "rock_ground_02", "mossy_rock", "mud_forest"]
+}

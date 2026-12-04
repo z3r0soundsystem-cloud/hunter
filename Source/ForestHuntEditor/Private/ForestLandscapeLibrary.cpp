@@ -6,7 +6,19 @@
 #include "Landscape.h"
 #include "LandscapeInfo.h"
 #include "LandscapeSubsystem.h"
+#include "LandscapeEdit.h"
+#include "LandscapeEditLayer.h"
+#include "LandscapeLayerInfoObject.h"
+#include "LandscapeUtils.h"
+#include "EditorAssetLibrary.h"
 #include "Engine/World.h"
+#include "PCGComponent.h"
+#include "PCGSubsystem.h"
+#include "AssetCompilingManager.h"
+#include "Editor/EditorPerformanceSettings.h"
+#include "RHI.h"
+#include "ShaderCompiler.h"
+#include "UnrealClient.h"
 #include "WaterBodyActor.h"
 #include "WaterBodyComponent.h"
 #include "WaterSplineMetadata.h"
@@ -129,4 +141,114 @@ bool UForestLandscapeLibrary::SetRiverWidths(AWaterBody* River, const TArray<flo
 
 	Component->UpdateAll(FOnWaterBodyChangedParams());
 	return true;
+}
+
+int32 UForestLandscapeLibrary::ImportLandscapeWeightmaps(ALandscape* Landscape, const TArray<FString>& LayerNames, const TArray<FString>& PngPaths,
+	const FString& LayerInfoFolder)
+{
+	ULandscapeInfo* Info = Landscape ? Landscape->GetLandscapeInfo() : nullptr;
+	FIntRect Extent;
+	if (!Info || !Info->GetLandscapeExtent(Extent) || LayerNames.Num() != PngPaths.Num())
+	{
+		UE_LOG(LogForestLandscape, Error, TEXT("ImportLandscapeWeightmaps: bad landscape or argument counts"));
+		return 0;
+	}
+	const int32 SizeX = Extent.Width() + 1;
+	const int32 SizeY = Extent.Height() + 1;
+
+	// Load every PNG first so a bad file doesn't leave the landscape half-painted.
+	TArray<FImage> Images;
+	Images.SetNum(LayerNames.Num());
+	for (int32 i = 0; i < LayerNames.Num(); ++i)
+	{
+		if (!FImageUtils::LoadImage(*PngPaths[i], Images[i]) || Images[i].SizeX != SizeX || Images[i].SizeY != SizeY)
+		{
+			UE_LOG(LogForestLandscape, Error, TEXT("Weightmap %s missing or not %dx%d"), *PngPaths[i], SizeX, SizeY);
+			return 0;
+		}
+		Images[i].ChangeFormat(ERawImageFormat::G8, EGammaSpace::Linear);
+	}
+
+	// Layer info assets and target layers
+	TArray<ULandscapeLayerInfoObject*> LayerInfos;
+	for (const FString& Name : LayerNames)
+	{
+		const FString AssetPath = LayerInfoFolder / (TEXT("LI_") + Name);
+		ULandscapeLayerInfoObject* LayerInfo = Cast<ULandscapeLayerInfoObject>(UEditorAssetLibrary::LoadAsset(AssetPath));
+		if (!LayerInfo)
+		{
+			LayerInfo = UE::Landscape::CreateTargetLayerInfo(FName(*Name), LayerInfoFolder, TEXT("LI_") + Name);
+		}
+		if (!Landscape->GetTargetLayers().Contains(FName(*Name)))
+		{
+			Landscape->AddTargetLayer(FName(*Name), FLandscapeTargetLayerSettings(LayerInfo));
+		}
+		LayerInfos.Add(LayerInfo);
+	}
+	Info->UpdateLayerInfoMap(Landscape);
+	for (int32 i = 0; i < LayerNames.Num(); ++i)
+	{
+		const int32 Index = Info->GetLayerInfoIndex(FName(*LayerNames[i]));
+		if (Index != INDEX_NONE)
+		{
+			Info->Layers[Index].LayerInfoObj = LayerInfos[i];
+		}
+	}
+
+	// Write the weights into the first edit layer
+	const ULandscapeEditLayerBase* EditLayer = Landscape->GetEditLayerConst(0);
+	const FGuid EditLayerGuid = EditLayer ? EditLayer->GetGuid() : FGuid();
+	{
+		FScopedSetLandscapeEditingLayer Scope(Landscape, EditLayerGuid, [Landscape] { Landscape->RequestLayersContentUpdateForceAll(); });
+		FLandscapeEditDataInterface Edit(Info);
+		for (int32 i = 0; i < LayerNames.Num(); ++i)
+		{
+			Edit.SetAlphaData(LayerInfos[i], Extent.Min.X, Extent.Min.Y, Extent.Max.X, Extent.Max.Y, Images[i].RawData.GetData(), 0);
+			UE_LOG(LogForestLandscape, Log, TEXT("Weightmap %s written"), *LayerNames[i]);
+		}
+		Edit.Flush();
+	}
+	Landscape->ForceLayersFullUpdate();
+	return LayerNames.Num();
+}
+
+int32 UForestLandscapeLibrary::GetPCGComponentsGenerating(UPCGComponent* Component, int32& OutLocalComponents)
+{
+	OutLocalComponents = 0;
+	if (!Component)
+	{
+		return 0;
+	}
+	int32 Generating = Component->IsGenerating() ? 1 : 0;
+	if (UPCGSubsystem* Subsystem = UPCGSubsystem::GetInstance(Component->GetWorld()))
+	{
+		Subsystem->ForAllRegisteredLocalComponents(Component, [&Generating, &OutLocalComponents](UPCGComponent* Local)
+		{
+			++OutLocalComponents;
+			Generating += Local->IsGenerating() ? 1 : 0;
+		});
+	}
+	return Generating;
+}
+
+int32 UForestLandscapeLibrary::GetPendingCompileJobs()
+{
+	int32 Jobs = FAssetCompilingManager::Get().GetNumRemainingAssets();
+	if (GShaderCompilingManager)
+	{
+		Jobs += GShaderCompilingManager->GetNumRemainingJobs();
+	}
+	return Jobs;
+}
+
+void UForestLandscapeLibrary::GetFrameTimes(float& OutGameMs, float& OutRenderMs, float& OutGpuMs)
+{
+	OutGameMs = FPlatformTime::ToMilliseconds(GGameThreadTime);
+	OutRenderMs = FPlatformTime::ToMilliseconds(GRenderThreadTime);
+	OutGpuMs = FPlatformTime::ToMilliseconds(RHIGetGPUFrameCycles(0));
+}
+
+void UForestLandscapeLibrary::SetThrottleWhenNotForeground(bool bThrottle)
+{
+	GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = bThrottle;
 }

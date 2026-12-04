@@ -7,6 +7,7 @@
 class ALandscape;
 class ALandscapeProxy;
 class AWaterBody;
+class UPCGComponent;
 
 /** Editor helpers for importing the generated terrain (callable from Python as unreal.ForestLandscapeLibrary). */
 UCLASS()
@@ -32,7 +33,35 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Landscape")
 	static FIntPoint GetLandscapeResolution(ALandscapeProxy* Landscape);
 
+	/**
+	 * Create (or reuse) a layer info asset per name in LayerInfoFolder, add them as target layers on the landscape,
+	 * and fill each from an 8-bit greyscale PNG of the landscape's resolution (weights should add up to 255 per pixel).
+	 * Writes into the landscape's first edit layer. Returns the number of layers imported.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Landscape")
+	static int32 ImportLandscapeWeightmaps(ALandscape* Landscape, const TArray<FString>& LayerNames, const TArray<FString>& PngPaths,
+		const FString& LayerInfoFolder = TEXT("/Game/Forest/Landscape/LayerInfo"));
+
+	/**
+	 * How many PCG components are still generating for this (possibly partitioned) component:
+	 * the original plus its local partition components. 0 means generation has finished.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|PCG")
+	static int32 GetPCGComponentsGenerating(UPCGComponent* Component, int32& OutLocalComponents);
+
 	/** Set the per-spline-point river width (cm) of a water body. Returns false if the counts don't match. */
+	/** Shader and asset (texture, mesh) compile jobs still pending. Captures wait for 0. */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Profiling")
+	static int32 GetPendingCompileJobs();
+
+	/** Keep the editor running at full speed when it isn't the foreground app (this session only, not saved). */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Profiling")
+	static void SetThrottleWhenNotForeground(bool bThrottle);
+
+	/** Last frame's game thread, render thread and GPU times in milliseconds (as shown by "stat unit"). */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Profiling")
+	static void GetFrameTimes(float& OutGameMs, float& OutRenderMs, float& OutGpuMs);
+
 	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Water")
 	static bool SetRiverWidths(AWaterBody* River, const TArray<float>& Widths);
 };
