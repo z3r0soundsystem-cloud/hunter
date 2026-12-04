@@ -1,0 +1,30 @@
+{
+  "seed": 7,
+  "heightmap": "Heightmap.png",
+  "resolution": 4033,
+  "world_size_m": 4032.0,
+  "relief_m": 323.5,
+  "landscape_import": {
+    "section_size_quads": 63,
+    "sections_per_component": "2x2",
+    "number_of_components": "32x32",
+    "scale_cm": [
+      100.0,
+      100.0,
+      64.45
+    ],
+    "location_cm": [
+      0,
+      0,
+      16499.2
+    ]
+  },
+  "river": {
+    "length_km": 5.3,
+    "width_m": [
+      4.0,
+      14.0
+    ]
+  },
+  "forest_cover_pct": 87.6
+}

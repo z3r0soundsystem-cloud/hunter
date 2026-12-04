@@ -1,0 +1,30 @@
+{
+	"FileVersion": 3,
+	"EngineAssociation": "5.8",
+	"Category": "",
+	"Description": "Realistic 16 km² forest hunting sim prototype",
+	"Modules": [
+		{
+			"Name": "ForestHunt",
+			"Type": "Runtime",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [ "Engine", "EnhancedInput" ]
+		},
+		{
+			"Name": "ForestHuntEditor",
+			"Type": "Editor",
+			"LoadingPhase": "Default",
+			"AdditionalDependencies": [ "Engine", "Landscape", "UnrealEd" ]
+		}
+	],
+	"Plugins": [
+		{ "Name": "PCG", "Enabled": true },
+		{ "Name": "PCGGeometryScriptInterop", "Enabled": true },
+		{ "Name": "Water", "Enabled": true },
+		{ "Name": "EnhancedInput", "Enabled": true },
+		{ "Name": "RawInput", "Enabled": true },
+		{ "Name": "PythonScriptPlugin", "Enabled": true },
+		{ "Name": "EditorScriptingUtilities", "Enabled": true },
+		{ "Name": "ModelingToolsEditorMode", "Enabled": true, "TargetAllowList": [ "Editor" ] }
+	]
+}
