@@ -13,7 +13,7 @@ public class ForestHuntEditor : ModuleRules
 
 		PrivateDependencyModuleNames.AddRange(new string[]
 		{
-			"UnrealEd", "ImageCore", "Water"
+			"UnrealEd", "ImageCore", "Water", "EditorScriptingUtilities", "AssetRegistry", "Foliage", "PCG", "RHI", "RenderCore"
 		});
 	}
 }
