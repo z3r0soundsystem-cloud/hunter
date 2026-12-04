@@ -20,13 +20,14 @@ LAYERS = ["ForestFloor", "Grass", "Dirt", "Rock", "Mud"]
 MATERIAL_PATH = "/Game/Forest/Materials/M_ForestLandscape"
 TEX_DIR = "/Game/Forest/Textures"
 
-# Per layer: texture set name in TEX_DIR, near tile size and far tile size (metres).
+# Per layer: texture set name in TEX_DIR, near tile size and far tile size (metres), and a colour
+# tint (multiplied in) to pull the look toward a green, temperate forest.
 LAYER_TEXTURES = {
-    "ForestFloor": ("forest_leaves_04", 2.5, 12.0),
-    "Grass": ("leafy_grass", 2.5, 14.0),
-    "Dirt": ("dirt_floor", 3.0, 15.0),
-    "Rock": ("rock_ground_02", 4.0, 20.0),
-    "Mud": ("mud_forest", 2.5, 12.0),
+    "ForestFloor": ("forrest_ground_01", 2.5, 12.0, (0.8, 1.0, 0.75)),   # grassy, mossy ground
+    "Grass": ("Grass004", 3.0, 14.0, (0.95, 1.0, 0.9)),                  # ambientCG meadow grass
+    "Dirt": ("forest_leaves_02", 3.0, 14.0, (0.85, 1.0, 0.8)),           # leaf litter with moss
+    "Rock": ("mossy_rock", 4.0, 20.0, (1.0, 1.0, 1.0)),
+    "Mud": ("mud_forest", 2.5, 12.0, (1.0, 1.0, 1.0)),
 }
 # Distance (cm) over which the near tiling fades into the far tiling.
 BLEND_START, BLEND_END = 1500.0, 6000.0
@@ -75,7 +76,7 @@ def sample(mat, texture, uv, x, y, sampler_type):
 
 
 def build_material():
-    for name, _, _ in LAYER_TEXTURES.values():
+    for name, _, _, _ in LAYER_TEXTURES.values():
         if not tex(name, "BaseColor"):
             log(f"textures for {name} not imported yet, skipping material")
             return None
@@ -112,7 +113,7 @@ def build_material():
     flat.set_editor_property("constant", unreal.LinearColor(0, 0, 1, 0))
 
     for li, n in enumerate(LAYERS):
-        name, near_m, far_m = LAYER_TEXTURES[n]
+        name, near_m, far_m, tint = LAYER_TEXTURES[n]
         y = li * 420 - 600
         # Landscape quads are 1 m here, so MappingScale is the tile size in metres.
         uv_near = expr(mat, unreal.MaterialExpressionLandscapeLayerCoords, -1900, y)
@@ -126,7 +127,12 @@ def build_material():
         MEL.connect_material_expressions(bc_near, "RGB", bc, "A")
         MEL.connect_material_expressions(bc_far, "RGB", bc, "B")
         MEL.connect_material_expressions(fade, "", bc, "Alpha")
-        MEL.connect_material_expressions(bc, "", blends["BaseColor"], f"Layer {n}")
+        tint_c = expr(mat, unreal.MaterialExpressionConstant3Vector, -1300, y - 80)
+        tint_c.set_editor_property("constant", unreal.LinearColor(tint[0], tint[1], tint[2], 1.0))
+        tinted = expr(mat, unreal.MaterialExpressionMultiply, -1150, y)
+        MEL.connect_material_expressions(bc, "", tinted, "A")
+        MEL.connect_material_expressions(tint_c, "", tinted, "B")
+        MEL.connect_material_expressions(tinted, "", blends["BaseColor"], f"Layer {n}")
 
         # Normal and roughness from the near tiling; normal flattens with distance to hide tiling.
         nrm = sample(mat, tex(name, "Normal"), uv_near, -1600, y + 280, unreal.MaterialSamplerType.SAMPLERTYPE_NORMAL)

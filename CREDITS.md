@@ -4,6 +4,7 @@ Only assets with licenses that allow use in a game are added: **CC0** (no attrib
 
 | Asset | Author | Source | License | Used in |
 |---|---|---|---|---|
+| Grass004 | ambientCG (Lennart Demes) | [ambientCG](https://ambientcg.com/view?id=Grass004) | CC0 1.0 | `Content/Forest/Textures/Grass004` |
 | Celandine 01 | Rico Cilliers, Rob Tuytel | [Poly Haven](https://polyhaven.com/a/celandine_01) | CC0 1.0 | `Content/Forest/Plants/celandine_01` |
 | Dandelion 01 | Rico Cilliers, Rob Tuytel | [Poly Haven](https://polyhaven.com/a/dandelion_01) | CC0 1.0 | `Content/Forest/Plants/dandelion_01` |
 | Dry Branches Medium 01 | Rico Cilliers | [Poly Haven](https://polyhaven.com/a/dry_branches_medium_01) | CC0 1.0 | `Content/Forest/Plants/dry_branches_medium_01` |
@@ -27,7 +28,9 @@ Only assets with licenses that allow use in a game are added: **CC0** (no attrib
 | Stone 01 | Dario Barresi, Rico Cilliers | [Poly Haven](https://polyhaven.com/a/stone_01) | CC0 1.0 | `Content/Forest/Rocks/stone_01` |
 | Dirt Floor | eye-candy.xyz | [Poly Haven](https://polyhaven.com/a/dirt_floor) | CC0 1.0 | `Content/Forest/Textures/dirt_floor` |
 | Forest Floor | eye-candy.xyz | [Poly Haven](https://polyhaven.com/a/forest_floor) | CC0 1.0 | `Content/Forest/Textures/forest_floor` |
+| Forest Leaves 02 | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/forest_leaves_02) | CC0 1.0 | `Content/Forest/Textures/forest_leaves_02` |
 | Forest Leaves 04 | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/forest_leaves_04) | CC0 1.0 | `Content/Forest/Textures/forest_leaves_04` |
+| Forest Ground 01 | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/forrest_ground_01) | CC0 1.0 | `Content/Forest/Textures/forrest_ground_01` |
 | Leafy Grass | Charlotte Baglioni | [Poly Haven](https://polyhaven.com/a/leafy_grass) | CC0 1.0 | `Content/Forest/Textures/leafy_grass` |
 | Mossy Rock | Rob Tuytel | [Poly Haven](https://polyhaven.com/a/mossy_rock) | CC0 1.0 | `Content/Forest/Textures/mossy_rock` |
 | Mud Forest | eye-candy.xyz | [Poly Haven](https://polyhaven.com/a/mud_forest) | CC0 1.0 | `Content/Forest/Textures/mud_forest` |
