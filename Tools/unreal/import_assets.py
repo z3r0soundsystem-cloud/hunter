@@ -17,6 +17,7 @@ import os
 import unreal
 
 REIMPORT = False
+AMBIENTCG_TEXTURES = ["Grass004"]  # see Tools/assets/download_ambientcg.py
 PROJ = unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir())
 SRC = os.path.join(PROJ, "Downloads", "polyhaven")
 CFG = json.load(open(os.path.join(PROJ, "Tools", "assets", "polyhaven_assets.json")))
@@ -90,6 +91,8 @@ def import_texture_set(asset_id):
     if EAL.does_asset_exist(f"{dest}/T_{asset_id}_BaseColor") and not REIMPORT:
         return "skipped"
     src_dir = os.path.join(SRC, "Textures", asset_id)
+    if not os.path.isdir(src_dir):  # ambientCG sets (Tools/assets/download_ambientcg.py) use the same layout
+        src_dir = os.path.join(PROJ, "Downloads", "ambientcg", "Textures", asset_id)
     if not os.path.isdir(src_dir):
         unreal.log_warning(f"FH: {asset_id}: not downloaded")
         return "missing"
@@ -170,7 +173,7 @@ def main():
             fixed = fix_foliage_alpha(folder, asset_id)
             if fixed:
                 log(f"{folder}/{asset_id}: masked foliage material(s) {', '.join(fixed)}")
-    for asset_id in CFG["textures"]:
+    for asset_id in CFG["textures"] + AMBIENTCG_TEXTURES:
         log(f"Textures/{asset_id}: {import_texture_set(asset_id)}")
 
 

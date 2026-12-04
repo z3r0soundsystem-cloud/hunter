@@ -51,15 +51,24 @@ TREES = [
       ("Rocks/rock_09", 2), ("Rocks/stone_01", 2)], (15000, 30000)),
 ]
 GROUND = [
-    ("Undergrowth", "Spawn_Ground", R, 0.12, 80, (0.7, 1.3), 2,
-     [("Plants/fern_02", 5), ("Plants/nettle_plant", 2), ("Plants/moss_01", 3), ("Plants/celandine_01", 1), ("Plants/weed_plant_02", 1)],
-     (3000, 4500)),
-    ("Meadow", "Spawn_Ground", G, 0.5, 40, (0.8, 1.3), 1,
-     [("Plants/grass_medium_01", 8), ("Plants/grass_medium_02", 8), ("Plants/dandelion_01", 1), ("Plants/celandine_01", 1),
-      ("Plants/shrub_01", 0.2), ("Plants/shrub_02", 0.2), ("Plants/shrub_03", 0.2), ("Plants/shrub_04", 0.2)], (3000, 4500)),
-    ("Riverbank", "Spawn_Ground", B, 0.4, 50, (0.8, 1.4), 2,
-     [("Plants/fern_02", 3), ("Plants/grass_medium_02", 4), ("Plants/weed_plant_02", 2), ("Plants/shrub_03", 1)], (3000, 4500)),
+    # Denser cover under the trees: ferns, nettles, moss, shrubs. Short cull distances keep it cheap.
+    ("Undergrowth", "Spawn_Ground", R, 0.35, 70, (0.7, 1.3), 2,
+     [("Plants/fern_02", 5), ("Plants/nettle_plant", 2), ("Plants/moss_01", 4), ("Plants/celandine_01", 1),
+      ("Plants/weed_plant_02", 1), ("Plants/shrub_01", 0.5), ("Plants/shrub_02", 0.5)],
+     (2500, 4000)),
+    # Poly Haven's grass clumps are small, thin sprigs, so meadows need them big and dense to read as grass.
+    # A wide scale range and a small pruning radius keep it from looking planted in rows.
+    ("Meadow", "Spawn_Ground", G, 4.5, 16, (1.2, 2.8), 1,
+     [("Plants/grass_medium_01", 8), ("Plants/grass_medium_02", 8), ("Plants/dandelion_01", 1), ("Plants/celandine_01", 1)],
+     (2500, 4000)),
+    ("Riverbank", "Spawn_Ground", B, 1.2, 35, (1.0, 1.8), 2,
+     [("Plants/fern_02", 4), ("Plants/grass_medium_02", 5), ("Plants/grass_medium_01", 3), ("Plants/weed_plant_02", 2),
+      ("Plants/shrub_03", 1), ("Plants/nettle_plant", 1)], (2500, 4000)),
 ]
+
+# Saved (not runtime) categories that skip dynamic shadows: small and under the canopy anyway,
+# and every shadow-casting instance costs virtual shadow map pages.
+NO_DYNAMIC_SHADOW = {"Saplings", "DeadWood"}
 
 eas = unreal.get_editor_subsystem(unreal.EditorActorSubsystem)
 asset_tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -123,6 +132,8 @@ def add_chain(graph, spec, grid, masks, runtime):
             d.set_editor_property("static_mesh", m)
             d.set_editor_property("instance_start_cull_distance", cull0)
             d.set_editor_property("instance_end_cull_distance", cull1)
+            if name in NO_DYNAMIC_SHADOW:
+                d.set_editor_property("cast_dynamic_shadow", False)
             if runtime:
                 # Small plants: no collision, no dynamic shadows (cheap on console)
                 d.set_editor_property("cast_shadow", True)
@@ -182,6 +193,28 @@ def build(graph_name, specs, grid, masks, runtime):
     return graph
 
 
+HLOD_LAYER = "/Game/Forest/HLOD/HLOD_ForestTrees"
+
+
+def hlod_layer():
+    """World Partition HLOD layer for the saved trees: past the main grid's loading range (768 m)
+    the trees stay on screen as Nanite instances (Instancing).
+
+    This world uses the runtime hash set, which only builds HLODs for the layers its HLOD setups
+    list, so the layer is also added to them (C++ helper; Python can't reach that setting). Its
+    HLOD setup is persistent: the tree HLODs are always loaded."""
+    if unreal.EditorAssetLibrary.does_asset_exist(HLOD_LAYER):
+        layer = unreal.EditorAssetLibrary.load_asset(HLOD_LAYER)
+    else:
+        folder, name = HLOD_LAYER.rsplit("/", 1)
+        layer = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.HLODLayer, unreal.HLODLayerFactory())
+    layer.set_editor_property("layer_type", unreal.HLODLayerType.INSTANCING)
+    unreal.EditorAssetLibrary.save_loaded_asset(layer)
+    added = unreal.ForestLandscapeLibrary.add_hlod_layer_to_runtime_partitions(layer, 0)
+    log(f"HLOD layer {HLOD_LAYER}: added to {added} HLOD setup(s)")
+    return layer
+
+
 def volume(label, graph, runtime):
     for a in eas.get_all_level_actors():
         if a.get_actor_label() == label:
@@ -206,6 +239,9 @@ def volume(label, graph, runtime):
         c.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_AT_RUNTIME)
     else:
         c.set_editor_property("generation_trigger", unreal.PCGComponentGenerationTrigger.GENERATE_ON_DEMAND)
+    if not runtime:
+        # Partition actors inherit the volume's HLOD layer; runtime-generated actors can't have one.
+        v.set_editor_property("hlod_layer", hlod_layer())
     log(f"{label}: volume placed, partitioned, {'runtime' if runtime else 'on demand'}")
     return v
 

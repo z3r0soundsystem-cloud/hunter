@@ -11,5 +11,5 @@
     "Rocks": ["rock_moss_set_01", "rock_moss_set_02", "boulder_01", "rock_07", "rock_09", "stone_01"]
   },
   "textures": ["forest_leaves_04", "forest_floor", "leafy_grass", "sparse_grass", "dirt_floor",
-               "rock_ground_02", "mossy_rock", "mud_forest"]
+               "rock_ground_02", "mossy_rock", "mud_forest", "forest_leaves_02", "forrest_ground_01"]
 }

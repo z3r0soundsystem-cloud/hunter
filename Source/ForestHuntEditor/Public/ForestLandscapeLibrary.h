@@ -54,6 +54,28 @@ public:
 	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Profiling")
 	static int32 GetPendingCompileJobs();
 
+	/**
+	 * The World Partition runtime hash of the editor world (holds the streaming grids: cell size,
+	 * loading range). Not reachable from Python otherwise; its Grids property is editable from there.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|WorldPartition")
+	static UObject* GetWorldPartitionRuntimeHash();
+
+	/**
+	 * Text dump of the World Partition runtime partitions (HashSet mode): each partition's main
+	 * layer settings and its HLOD setups (which HLOD layers they include, their grid settings).
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|WorldPartition")
+	static FString DescribeRuntimePartitions();
+
+	/**
+	 * HashSet mode only builds HLODs for the HLOD layers an HLOD setup lists. Add HLODLayer to
+	 * every HLOD setup of every runtime partition (no-op where it's already listed).
+	 * MainLoadingRange > 0 also sets the main partitions' loading range (cm). Returns setups changed.
+	 */
+	UFUNCTION(BlueprintCallable, Category = "ForestHunt|WorldPartition")
+	static int32 AddHLODLayerToRuntimePartitions(UObject* HLODLayer, int32 MainLoadingRange = 0);
+
 	/** Keep the editor running at full speed when it isn't the foreground app (this session only, not saved). */
 	UFUNCTION(BlueprintCallable, Category = "ForestHunt|Profiling")
 	static void SetThrottleWhenNotForeground(bool bThrottle);
