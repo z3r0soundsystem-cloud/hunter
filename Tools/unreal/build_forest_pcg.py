@@ -57,7 +57,8 @@ GROUND = [
       ("Plants/weed_plant_02", 1), ("Plants/shrub_01", 0.5), ("Plants/shrub_02", 0.5)],
      (2500, 4000)),
     # Poly Haven's grass clumps are small, thin sprigs, so meadows need them big and dense to read as grass.
-    ("Meadow", "Spawn_Ground", G, 3.0, 22, (1.5, 2.4), 1,
+    # A wide scale range and a small pruning radius keep it from looking planted in rows.
+    ("Meadow", "Spawn_Ground", G, 4.5, 16, (1.2, 2.8), 1,
      [("Plants/grass_medium_01", 8), ("Plants/grass_medium_02", 8), ("Plants/dandelion_01", 1), ("Plants/celandine_01", 1)],
      (2500, 4000)),
     ("Riverbank", "Spawn_Ground", B, 1.2, 35, (1.0, 1.8), 2,
@@ -196,19 +197,21 @@ HLOD_LAYER = "/Game/Forest/HLOD/HLOD_ForestTrees"
 
 
 def hlod_layer():
-    """World Partition HLOD layer for the saved trees: far cells should keep their trees as
-    Nanite instances (Instancing) so the forest doesn't vanish past the streaming range.
-    Known issue: the HLOD builder doesn't pick up the PCG partition actors yet (Docs/Step2_Forest.md)."""
+    """World Partition HLOD layer for the saved trees: past the main grid's loading range (768 m)
+    the trees stay on screen as Nanite instances (Instancing).
+
+    This world uses the runtime hash set, which only builds HLODs for the layers its HLOD setups
+    list, so the layer is also added to them (C++ helper; Python can't reach that setting). Its
+    HLOD setup is persistent: the tree HLODs are always loaded."""
     if unreal.EditorAssetLibrary.does_asset_exist(HLOD_LAYER):
         layer = unreal.EditorAssetLibrary.load_asset(HLOD_LAYER)
     else:
         folder, name = HLOD_LAYER.rsplit("/", 1)
         layer = unreal.AssetToolsHelpers.get_asset_tools().create_asset(name, folder, unreal.HLODLayer, unreal.HLODLayerFactory())
     layer.set_editor_property("layer_type", unreal.HLODLayerType.INSTANCING)
-    layer.set_editor_property("is_spatially_loaded", True)
-    layer.set_editor_property("cell_size", 51200)       # 512 m HLOD cells
-    layer.set_editor_property("loading_range", 409600)  # whole map
     unreal.EditorAssetLibrary.save_loaded_asset(layer)
+    added = unreal.ForestLandscapeLibrary.add_hlod_layer_to_runtime_partitions(layer, 0)
+    log(f"HLOD layer {HLOD_LAYER}: added to {added} HLOD setup(s)")
     return layer
 
 

@@ -2,7 +2,7 @@
 
 A 4 x 4 km temperate forest generated with PCG from the step 1 terrain masks, using free CC0 assets from Poly Haven and ambientCG.
 
-The polish pass (4 December 2026) made it greener and lusher, fixed the river, and added temperate lighting with valley fog. HLODs for distant trees are set up but not working yet (see Known issues). See [Polish pass](#polish-pass).
+The polish pass (4 December 2026) made it greener and lusher, fixed the river, and added temperate lighting with valley fog. A follow-up fixed the HLODs, so distant trees now stay visible beyond the streaming range. See [Polish pass](#polish-pass) and [Distant trees](#distant-trees).
 
 ![Forest at eye height](Screenshots/01_forest.png)
 
@@ -119,6 +119,8 @@ Measured in the editor on the Mac that built this (Apple M1 Pro, Metal, Lumen + 
 | Meadow | 130800, 133800 | 116 ms | 119 ms | 103,000 |
 | River | -69135, 59011 | 82 ms | 82 ms | 30,800 |
 
+After the meadow change in the distant-trees follow-up (bigger, less regular grass clumps, 4.5 per m²), the meadow spot measured 108 ms with about 147,000 ground-cover instances; the other spots didn't change. The meadow screenshots above are from that run.
+
 Frame time stayed flat while the ground cover got much denser (the meadow now has about 100,000 grass instances around the camera). Turning off dynamic shadows for saplings and dead wood and the shorter ground-cover cull didn't make the views faster, so the cost is mostly elsewhere.
 
 What I learned about where the time goes, and what didn't work:
@@ -139,12 +141,12 @@ Captured with `Tools/unreal/capture_views.py` (6 fixed views, eye height 1.7 m, 
 
 ### Known issues
 
-- **No HLODs for the trees yet.** Every tree partition actor has the `HLOD_ForestTrees` layer, and its mesh components are static, visible and included in HLODs, but the HLOD builder only produces landscape HLODs. In a game, trees beyond the World Partition loading range will still disappear. The editor screenshots don't show this because the capture loads every cell. Next step: find why the builder skips PCG partition actors (one lead is the HLOD layer's spatial-loading settings), or keep the tree cells loaded further out.
+- **Tree HLODs are always loaded.** The level's HLOD setup puts all HLOD actors in a persistent partition, so the 256 tree HLOD actors (instanced copies of every tree, rock and plant mesh) stay in memory for the whole game. It's fine at this map size; on a bigger map they should go into a grid partition with their own loading range.
 - **Distant trees look thin from high up.** In the aerial view (450 m up) the trees read as trunks: Nanite thins out the small leaf cards at that distance. Impostors (billboards) in the HLOD layer would fix it; at eye height it isn't visible.
 - **Still far from a console budget.** See the frame times above.
 - **Species.** There's no CC0 spruce, beech, oak or birch on Poly Haven (see Assets).
 - **Ground cover runs on the CPU.** The surface sampler has no GPU path, so runtime grass is generated on the CPU.
-- **Grass clumps are small.** Poly Haven's grass clumps are thin sprigs about 30 cm across, so the meadow uses them at 1.5 to 2.4 times their size and 3 points per m². A denser grass card asset would look fuller for less cost.
+- **Grass clumps are small.** Poly Haven's grass clumps are thin sprigs about 30 cm across, so the meadow now uses them at 1.2 to 2.8 times their size and 4.5 points per m² with a 16 cm minimum spacing, which gives fuller, less regular clumps. A denser grass card asset would look fuller for less cost.
 
 ## Polish pass
 
@@ -155,7 +157,7 @@ What changed, and the script that does it (all can be re-run):
 | Green ground: Poly Haven `forrest_ground_01` for the forest floor, ambientCG `Grass004` for meadows, `forest_leaves_02` for dirt, per-layer tint | `download_ambientcg.py`, `import_assets.py`, `setup_landscape.py` |
 | Denser ground cover: undergrowth 0.35, meadow 3, riverbank 1.2 points per m², bigger grass; cull 25-40 m | `build_forest_pcg.py` (`GROUND` table) |
 | No dynamic shadows for saplings and dead wood | `build_forest_pcg.py` |
-| Distant trees: `HLOD_ForestTrees` (Instancing) on the tree volume, then the HLOD build. So far this only produces landscape HLODs, see Known issues | `build_forest_pcg.py` and the command below |
+| Distant trees: `HLOD_ForestTrees` (Instancing) on the tree volume, added to the level's HLOD setup, then the HLOD build (see [Distant trees](#distant-trees)) | `build_forest_pcg.py`, `ForestLandscapeLibrary` and the command below |
 | Lighting: lower, warmer sun, real-time sky light, height fog with a denser valley layer, post-process volume with an exposure range, softer contrast and a little more saturation | `setup_lighting.py` |
 | River: a murkier, greener material and a 3 m shape dilation (was 41 m) | `setup_water_zone.py` |
 
@@ -170,7 +172,23 @@ UnrealEditor-Cmd ForestHunt.uproject /Game/Maps/L_Forest -run=WorldPartitionBuil
   -Builder=WorldPartitionHLODsBuilder -AllowCommandletRendering -SCCProvider=None
 ```
 
-About 2 minutes on an M1 Pro. It builds 257 HLOD actors, but they only hold a simplified landscape (which keeps far terrain visible when its cells are unloaded in a game); the trees aren't in them yet.
+About 2 minutes on an M1 Pro. It builds 513 HLOD actors: 256 `HLOD_ForestTrees` actors with instanced trees, rocks and plants, and 257 with a simplified landscape.
+
+### Distant trees
+
+**Why the trees had no HLODs:** `L_Forest` uses the newer World Partition runtime hash (`WorldPartitionRuntimeHashSet`). With it, the HLOD builder only builds the HLOD layers listed in the level's HLOD setup, and that list only held the landscape layer, so the tree layer on the partition actors was ignored. `build_forest_pcg.py` now adds `HLOD_ForestTrees` to that list. Python can't reach these settings, so a small C++ helper does it (`ForestLandscapeLibrary.AddHLODLayerToRuntimePartitions`; `DescribeRuntimePartitions` prints the setup).
+
+**Check in Play In Editor:** `Tools/unreal/capture_pie_hlod.py` starts PIE with normal game streaming (768 m loading range), moves the player to an aerial and a horizon spot, and takes each shot with HLODs on and off (`wp.Runtime.HLOD`):
+
+```
+UnrealEditor ForestHunt.uproject /Game/Maps/L_Forest -ExecCmds="py Tools/unreal/capture_pie_hlod.py"
+```
+
+| HLOD on | HLOD off |
+|---|---|
+| ![HLOD on](Screenshots/hlod_aerial_on.png) | ![HLOD off](Screenshots/hlod_aerial_off.png) |
+
+With HLODs on, the trees reach the map edge; with them off, only the loaded ring around the player has trees. At eye height on the meadow the two look nearly the same, because everything in view is inside the loading range.
 
 ## Rebuild from scratch
 

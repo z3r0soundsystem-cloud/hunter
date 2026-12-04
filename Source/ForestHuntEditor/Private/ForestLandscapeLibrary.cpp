@@ -20,6 +20,8 @@
 #include "ShaderCompiler.h"
 #include "UnrealClient.h"
 #include "WaterBodyActor.h"
+#include "WorldPartition/WorldPartition.h"
+#include "UObject/UnrealType.h"
 #include "WaterBodyComponent.h"
 #include "WaterSplineMetadata.h"
 
@@ -251,4 +253,144 @@ void UForestLandscapeLibrary::GetFrameTimes(float& OutGameMs, float& OutRenderMs
 void UForestLandscapeLibrary::SetThrottleWhenNotForeground(bool bThrottle)
 {
 	GetMutableDefault<UEditorPerformanceSettings>()->bThrottleCPUWhenNotForeground = bThrottle;
+}
+
+UObject* UForestLandscapeLibrary::GetWorldPartitionRuntimeHash()
+{
+	UWorld* World = GEditor ? GEditor->GetEditorWorldContext().World() : nullptr;
+	UWorldPartition* WorldPartition = World ? World->GetWorldPartition() : nullptr;
+	if (!WorldPartition)
+	{
+		return nullptr;
+	}
+	// RuntimeHash has no Blueprint/Python access, so read it through reflection.
+	const FObjectPropertyBase* Property = FindFProperty<FObjectPropertyBase>(UWorldPartition::StaticClass(), TEXT("RuntimeHash"));
+	return Property ? Property->GetObjectPropertyValue_InContainer(WorldPartition) : nullptr;
+}
+
+namespace ForestHuntWP
+{
+	// The HashSet's runtime partitions are private, so walk them through reflection:
+	// RuntimePartitions (TArray<FRuntimePartitionDesc>) -> MainLayer, HLODSetups -> HLODLayers, PartitionLayer.
+	static FString ObjectSettings(const UObject* Object)
+	{
+		if (!Object)
+		{
+			return TEXT("None");
+		}
+		FString Out = Object->GetClass()->GetName() + TEXT("(");
+		for (TFieldIterator<FProperty> It(Object->GetClass()); It; ++It)
+		{
+			if (It->HasAnyPropertyFlags(CPF_Edit) || It->GetFName() == TEXT("HLODIndex"))
+			{
+				FString Value;
+				It->ExportTextItem_Direct(Value, It->ContainerPtrToValuePtr<void>(Object), nullptr, nullptr, PPF_None);
+				Out += It->GetName() + TEXT("=") + Value + TEXT(" ");
+			}
+		}
+		return Out.TrimEnd() + TEXT(")");
+	}
+
+	template <typename Fn>
+	static bool ForEachPartition(UObject* Hash, Fn&& Callback)
+	{
+		FArrayProperty* PartitionsProp = Hash ? FindFProperty<FArrayProperty>(Hash->GetClass(), TEXT("RuntimePartitions")) : nullptr;
+		FStructProperty* DescProp = PartitionsProp ? CastField<FStructProperty>(PartitionsProp->Inner) : nullptr;
+		if (!DescProp)
+		{
+			return false;
+		}
+		FScriptArrayHelper Partitions(PartitionsProp, PartitionsProp->ContainerPtrToValuePtr<void>(Hash));
+		for (int32 i = 0; i < Partitions.Num(); ++i)
+		{
+			Callback(DescProp->Struct, Partitions.GetRawPtr(i));
+		}
+		return true;
+	}
+}
+
+FString UForestLandscapeLibrary::DescribeRuntimePartitions()
+{
+	using namespace ForestHuntWP;
+	UObject* Hash = GetWorldPartitionRuntimeHash();
+	FString Out = FString::Printf(TEXT("Runtime hash: %s\n"), Hash ? *Hash->GetClass()->GetName() : TEXT("None"));
+	const bool bOk = ForEachPartition(Hash, [&Out](UScriptStruct* DescStruct, void* Desc)
+	{
+		FNameProperty* NameProp = FindFProperty<FNameProperty>(DescStruct, TEXT("Name"));
+		FObjectPropertyBase* MainProp = FindFProperty<FObjectPropertyBase>(DescStruct, TEXT("MainLayer"));
+		FArrayProperty* SetupsProp = FindFProperty<FArrayProperty>(DescStruct, TEXT("HLODSetups"));
+		Out += FString::Printf(TEXT("Partition %s main %s\n"), NameProp ? *NameProp->GetPropertyValue_InContainer(Desc).ToString() : TEXT("?"),
+			MainProp ? *ObjectSettings(MainProp->GetObjectPropertyValue_InContainer(Desc)) : TEXT("?"));
+		FStructProperty* SetupProp = SetupsProp ? CastField<FStructProperty>(SetupsProp->Inner) : nullptr;
+		if (!SetupProp)
+		{
+			return;
+		}
+		FScriptArrayHelper Setups(SetupsProp, SetupsProp->ContainerPtrToValuePtr<void>(Desc));
+		for (int32 i = 0; i < Setups.Num(); ++i)
+		{
+			void* Setup = Setups.GetRawPtr(i);
+			FString Layers;
+			if (FArrayProperty* LayersProp = FindFProperty<FArrayProperty>(SetupProp->Struct, TEXT("HLODLayers")))
+			{
+				LayersProp->ExportTextItem_Direct(Layers, LayersProp->ContainerPtrToValuePtr<void>(Setup), nullptr, nullptr, PPF_None);
+			}
+			FNameProperty* SetupName = FindFProperty<FNameProperty>(SetupProp->Struct, TEXT("Name"));
+			FObjectPropertyBase* PartProp = FindFProperty<FObjectPropertyBase>(SetupProp->Struct, TEXT("PartitionLayer"));
+			Out += FString::Printf(TEXT("  HLOD setup %s layers %s partition %s\n"),
+				SetupName ? *SetupName->GetPropertyValue_InContainer(Setup).ToString() : TEXT("?"), *Layers,
+				PartProp ? *ObjectSettings(PartProp->GetObjectPropertyValue_InContainer(Setup)) : TEXT("?"));
+		}
+	});
+	return bOk ? Out : Out + TEXT("(not a HashSet: no RuntimePartitions)");
+}
+
+int32 UForestLandscapeLibrary::AddHLODLayerToRuntimePartitions(UObject* HLODLayer, int32 MainLoadingRange)
+{
+	using namespace ForestHuntWP;
+	UObject* Hash = GetWorldPartitionRuntimeHash();
+	if (!Hash || !HLODLayer)
+	{
+		return 0;
+	}
+	Hash->Modify();
+	int32 Changed = 0;
+	ForEachPartition(Hash, [&](UScriptStruct* DescStruct, void* Desc)
+	{
+		if (MainLoadingRange > 0)
+		{
+			FObjectPropertyBase* MainProp = FindFProperty<FObjectPropertyBase>(DescStruct, TEXT("MainLayer"));
+			UObject* Main = MainProp ? MainProp->GetObjectPropertyValue_InContainer(Desc) : nullptr;
+			if (FIntProperty* Range = Main ? FindFProperty<FIntProperty>(Main->GetClass(), TEXT("LoadingRange")) : nullptr)
+			{
+				Main->Modify();
+				Range->SetPropertyValue_InContainer(Main, MainLoadingRange);
+			}
+		}
+		FArrayProperty* SetupsProp = FindFProperty<FArrayProperty>(DescStruct, TEXT("HLODSetups"));
+		FStructProperty* SetupProp = SetupsProp ? CastField<FStructProperty>(SetupsProp->Inner) : nullptr;
+		FArrayProperty* LayersProp = SetupProp ? FindFProperty<FArrayProperty>(SetupProp->Struct, TEXT("HLODLayers")) : nullptr;
+		FObjectPropertyBase* LayerProp = LayersProp ? CastField<FObjectPropertyBase>(LayersProp->Inner) : nullptr;
+		if (!LayerProp)
+		{
+			return;
+		}
+		FScriptArrayHelper Setups(SetupsProp, SetupsProp->ContainerPtrToValuePtr<void>(Desc));
+		for (int32 i = 0; i < Setups.Num(); ++i)
+		{
+			FScriptArrayHelper Layers(LayersProp, LayersProp->ContainerPtrToValuePtr<void>(Setups.GetRawPtr(i)));
+			bool bListed = false;
+			for (int32 j = 0; j < Layers.Num() && !bListed; ++j)
+			{
+				bListed = LayerProp->GetObjectPropertyValue(Layers.GetRawPtr(j)) == HLODLayer;
+			}
+			if (!bListed)
+			{
+				LayerProp->SetObjectPropertyValue(Layers.GetRawPtr(Layers.AddValue()), HLODLayer);
+				++Changed;
+			}
+		}
+	});
+	Hash->MarkPackageDirty();
+	return Changed;
 }
