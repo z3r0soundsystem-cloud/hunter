@@ -76,6 +76,7 @@ private:
 	UStaticMeshComponent* AddPart(const TCHAR* Name, USceneComponent* Parent, UStaticMesh* Mesh, const FVector& Loc, const FVector& Size, const FRotator& Rot = FRotator::ZeroRotator, bool bCollide = true);
 	FVector LocalToWorld(const FVector& Local) const;
 	/** Swaps the stand-in for the skinned red deer (SK_RedDeer + its clips) when it is imported. */
+	void UpdateTickRate();
 	void UseModelIfAvailable();
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Visual;

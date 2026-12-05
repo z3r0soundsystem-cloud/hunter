@@ -10,6 +10,9 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
+#include "Engine/World.h"
+#include "Camera/PlayerCameraManager.h"
+#include "GameFramework/PlayerController.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "UObject/ConstructorHelpers.h"
@@ -40,6 +43,9 @@ AHuntDeer::AHuntDeer()
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
 	GetMesh()->SetRelativeLocation(FVector(0, 0, -HuntDeerShape::CapsuleHalfHeight));
 	GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
+	// Distant deer animate at a lower rate, and not at all when off screen.
+	GetMesh()->bEnableUpdateRateOptimizations = true;
+	GetMesh()->VisibilityBasedAnimTickOption = EVisibilityBasedAnimTickOption::OnlyTickPoseWhenRendered;
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
@@ -176,6 +182,27 @@ void AHuntDeer::UseModelIfAvailable()
 	bUsingModel = true;
 }
 
+void AHuntDeer::UpdateTickRate()
+{
+	// The visual/blood tick only needs full rate near the player; AI and movement tick on their own.
+	float Interval = 0.f;
+	if (FallAlpha < 0.f || FallAlpha >= 1.f)
+	{
+		if (const APlayerController* PC = GetWorld()->GetFirstPlayerController())
+		{
+			if (PC->PlayerCameraManager)
+			{
+				const float Dist = FVector::Dist(PC->PlayerCameraManager->GetCameraLocation(), GetActorLocation());
+				Interval = Dist > 20000.f ? 0.25f : (Dist > 8000.f ? 0.1f : 0.f);
+			}
+		}
+	}
+	if (!FMath::IsNearlyEqual(GetActorTickInterval(), Interval))
+	{
+		SetActorTickInterval(Interval);
+	}
+}
+
 void AHuntDeer::EndPlay(const EEndPlayReason::Type Reason)
 {
 	if (UWorld* World = GetWorld())
@@ -269,6 +296,7 @@ void AHuntDeer::FallDead()
 void AHuntDeer::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	UpdateTickRate();
 
 	// Legs: swing with ground speed.
 	const float Speed = GetVelocity().Size2D();
