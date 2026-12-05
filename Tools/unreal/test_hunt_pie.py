@@ -227,14 +227,30 @@ class HuntTest:
         yield from self.screenshot("02_deer_close")
         unreal.HuntHerdSpawner.remove_all_deer(self.world)
 
+        # A grazing herd close up, then the herd bolting from a shot's sound. Looking back along
+        # the lane, so the sun is behind the camera.
+        back = yaw + 180
+        hunter.test_set_view(unreal.Rotator(roll=0, pitch=-7, yaw=back))
+        herd2 = [place(-(1300 + i * 220), 500 - i * 260, herd=7, facing=back + 60 + i * 35) for i in range(5)]
+        yield 4  # heads go down (the graze crossfade takes a second)
+        yield from self.screenshot("07_grazing_herd")
+        # The sound comes from the camera's right, so the herd runs off to the left, side on.
+        centre = start - fwd * 1700
+        sub.report_noise(centre + right * 6000, 150000, hunter, True)
+        yield (lambda: max(d.get_velocity().length() for d in herd2) > 700, 30)
+        yield 0.3
+        yield from self.screenshot("08_deer_running")
+        unreal.HuntHerdSpawner.remove_all_deer(self.world)
+
         # --- Ballistics ---
         hunter.set_editor_property("bTestNoSway", True)
         rifle = hunter.get_rifle()
 
         def shoot(name, dist, hold_cm, expect_zone):
             # The previous shot's sound is still spreading (343 m/s, out to 1.5 km): let it pass
-            # before a fresh deer is placed, or the new deer hears it and runs.
-            yield 5
+            # before a fresh deer is placed, or the new deer hears it and runs. Game time runs
+            # slower than wall time in a slow PIE, so ask the subsystem rather than counting seconds.
+            yield (lambda: not sub.has_pending_noises(), 60)
             deer = place(dist)
             hunter.test_set_aiming(True, True, 2)
             # Let the deer settle on the slope (a fresh spawn slides a little), then aim where it is now.
@@ -305,7 +321,7 @@ class HuntTest:
         unreal.HuntHerdSpawner.remove_all_deer(self.world)
 
         # --- Hearing: a deer behind the hunter, out of sight, hears the shot and flees ---
-        yield 5  # let earlier shots' sound die out first
+        yield (lambda: not sub.has_pending_noises(), 60)  # let earlier shots' sound die out first
         listener = place(-40000, 0, herd=5)
         yield 2
         before = listener.get_deer_state_name()

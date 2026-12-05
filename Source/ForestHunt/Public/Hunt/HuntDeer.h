@@ -19,8 +19,10 @@ enum class EDeerState : uint8
 };
 
 /**
- * Roe/red deer stand-in. The body is built from engine basic shapes until a real model is approved;
- * the hit zones (heart, lungs) are spheres in the body's space, so they stay valid when the model changes.
+ * Red deer. Uses the skinned model (SK_RedDeer, generated with Tripo AI and re-rigged by
+ * Tools/blender/rerig_tripo_deer.py) when it is imported, else a stand-in built from engine shapes.
+ * The shapes stay as invisible hit geometry either way; the hit zones (heart, lungs) are spheres in
+ * the body's space.
  * All decisions live in AHuntDeerController.
  */
 UCLASS()
@@ -56,9 +58,9 @@ public:
 	UPROPERTY(EditAnywhere, BlueprintReadWrite, Category = "Hunt|Deer") float WeightKg = 70.f;
 
 	/** Hit zones in the deer's local space (cm, X forward, origin at the feet). */
-	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") FVector HeartOffset = FVector(42, 0, 70);
+	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") FVector HeartOffset = FVector(38, 0, 76);
 	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") float HeartRadius = 8.f;
-	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") FVector LungsOffset = FVector(32, 0, 86);
+	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") FVector LungsOffset = FVector(28, 0, 90);
 	UPROPERTY(EditAnywhere, Category = "Hunt|Deer") float LungsRadius = 17.f;
 
 	/** Visual pose, driven by the controller. */
@@ -73,6 +75,8 @@ public:
 private:
 	UStaticMeshComponent* AddPart(const TCHAR* Name, USceneComponent* Parent, UStaticMesh* Mesh, const FVector& Loc, const FVector& Size, const FRotator& Rot = FRotator::ZeroRotator, bool bCollide = true);
 	FVector LocalToWorld(const FVector& Local) const;
+	/** Swaps the stand-in for the skinned red deer (SK_RedDeer + its clips) when it is imported. */
+	void UseModelIfAvailable();
 
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> Visual;
 	UPROPERTY(VisibleAnywhere) TObjectPtr<USceneComponent> NeckPivot;
@@ -88,4 +92,5 @@ private:
 	bool bLooking = false;
 	FVector LookTarget = FVector::ZeroVector;
 	float FallAlpha = -1.f;
+	bool bUsingModel = false;
 };

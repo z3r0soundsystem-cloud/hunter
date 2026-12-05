@@ -1,5 +1,6 @@
 #include "Hunt/HuntDeer.h"
 
+#include "Hunt/HuntDeerAnimInstance.h"
 #include "Hunt/HuntDeerController.h"
 #include "Hunt/HuntEffects.h"
 #include "Hunt/HuntLog.h"
@@ -7,6 +8,7 @@
 #include "Components/CapsuleComponent.h"
 #include "Components/SkeletalMeshComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/SkeletalMesh.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "Materials/MaterialInstanceDynamic.h"
@@ -32,8 +34,12 @@ AHuntDeer::AHuntDeer()
 	// Bullets and sight traces use Visibility: let them through the capsule and stop on the body parts.
 	Cap->SetCollisionResponseToChannel(ECC_Visibility, ECR_Ignore);
 	Cap->SetCollisionResponseToChannel(ECC_Camera, ECR_Ignore);
+	// The skinned model (if imported) stands on the ground under the capsule. It was exported facing
+	// +Y, so turn it to face the actor's +X. Hidden until BeginPlay finds the model.
 	GetMesh()->SetVisibility(false);
 	GetMesh()->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+	GetMesh()->SetRelativeLocation(FVector(0, 0, -HuntDeerShape::CapsuleHalfHeight));
+	GetMesh()->SetRelativeRotation(FRotator(0, -90, 0));
 
 	UCharacterMovementComponent* Move = GetCharacterMovement();
 	Move->bOrientRotationToMovement = true;
@@ -58,8 +64,9 @@ AHuntDeer::AHuntDeer()
 	Visual->SetRelativeLocation(FVector(0, 0, -HuntDeerShape::CapsuleHalfHeight));
 
 	// Torso (two overlapping shapes read better than one box), sizes in cm.
-	AddPart(TEXT("Torso"), Visual, CubeM, FVector(0, 0, 88), FVector(120, 36, 42));
-	AddPart(TEXT("Chest"), Visual, SphM, FVector(38, 0, 84), FVector(52, 40, 50));
+	// With the skinned model these are hidden and only used as hit geometry (sized to its body).
+	AddPart(TEXT("Torso"), Visual, CubeM, FVector(0, 0, 88), FVector(120, 36, 50));
+	AddPart(TEXT("Chest"), Visual, SphM, FVector(38, 0, 86), FVector(52, 40, 56));
 	AddPart(TEXT("Haunch"), Visual, SphM, FVector(-45, 0, 90), FVector(50, 38, 46));
 	AddPart(TEXT("Belly"), Visual, CubeM, FVector(0, 0, 70), FVector(90, 30, 10), FRotator::ZeroRotator, false);
 	AddPart(TEXT("Tail"), Visual, CubeM, FVector(-72, 0, 100), FVector(8, 8, 14), FRotator(-30, 0, 0), false);
@@ -141,6 +148,32 @@ void AHuntDeer::BeginPlay()
 	}
 	WeightKg = FMath::FRandRange(55.f, 95.f);
 	LastBloodAt = GetActorLocation();
+	UseModelIfAvailable();
+}
+
+void AHuntDeer::UseModelIfAvailable()
+{
+	USkeletalMesh* Model = LoadObject<USkeletalMesh>(nullptr, TEXT("/Game/ForestHunt/Models/Deer/SK_RedDeer.SK_RedDeer"));
+	if (!Model)
+	{
+		return;
+	}
+	USkeletalMeshComponent* M = GetMesh();
+	M->SetSkeletalMesh(Model);
+	M->SetAnimInstanceClass(UHuntDeerAnimInstance::StaticClass());
+	UHuntDeerAnimInstance* Anim = Cast<UHuntDeerAnimInstance>(M->GetAnimInstance());
+	if (!Anim || !Anim->LoadClips())
+	{
+		UE_LOG(LogHunt, Warning, TEXT("%s: SK_RedDeer found but its animations are missing; keeping the stand-in"), *GetName());
+		M->SetSkeletalMesh(nullptr);
+		return;
+	}
+	M->SetVisibility(true);
+	for (UStaticMeshComponent* P : Parts)
+	{
+		P->SetVisibility(false);   // still block Visibility traces: they are the hit geometry
+	}
+	bUsingModel = true;
 }
 
 void AHuntDeer::EndPlay(const EEndPlayReason::Type Reason)
@@ -239,6 +272,15 @@ void AHuntDeer::Tick(float DeltaSeconds)
 
 	// Legs: swing with ground speed.
 	const float Speed = GetVelocity().Size2D();
+	if (bUsingModel)
+	{
+		if (UHuntDeerAnimInstance* Anim = Cast<UHuntDeerAnimInstance>(GetMesh()->GetAnimInstance()))
+		{
+			Anim->Inputs.Speed = Speed;
+			Anim->Inputs.bHeadDown = bHeadDown;
+			Anim->Inputs.bDead = FallAlpha >= 0.f;
+		}
+	}
 	if (FallAlpha < 0.f)
 	{
 		const float Stride = Speed > 500.f ? 150.f : 70.f;
@@ -269,7 +311,15 @@ void AHuntDeer::Tick(float DeltaSeconds)
 		UHuntEffects::SpawnBloodDrop(this, GetActorLocation() + FMath::VRand() * 20.f, FMath::FRandRange(5.f, 12.f));
 	}
 
-	// Dropping over on its side.
+	// Dropping over on its side (the model plays its death clip instead).
+	if (bUsingModel && FallAlpha >= 0.f && FallAlpha < 1.f)
+	{
+		FallAlpha = 1.f;
+		for (UStaticMeshComponent* P : Parts)
+		{
+			P->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+		}
+	}
 	if (FallAlpha >= 0.f && FallAlpha < 1.f)
 	{
 		FallAlpha = FMath::Min(1.f, FallAlpha + DeltaSeconds * 1.6f);

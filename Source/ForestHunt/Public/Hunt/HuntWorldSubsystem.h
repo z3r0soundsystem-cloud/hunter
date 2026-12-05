@@ -85,6 +85,8 @@ public:
 
 	// --- Noise ------------------------------------------------------------
 	/** A sound the deer can hear: Radius is how far it carries (cm). */
+	/** True while a sound is still spreading (sounds travel at 343 m/s). */
+	UFUNCTION(BlueprintPure, Category = "Hunt|Noise") bool HasPendingNoises() const { return Noises.Num() > 0; }
 	UFUNCTION(BlueprintCallable, Category = "Hunt|Noise") void ReportNoise(const FVector& Location, float Radius, AActor* Instigator, bool bGunshot);
 
 	// --- Deer registry ----------------------------------------------------
