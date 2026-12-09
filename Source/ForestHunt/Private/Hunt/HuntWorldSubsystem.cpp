@@ -10,6 +10,14 @@
 #include "Misc/Paths.h"
 #include "CollisionQueryParams.h"
 #include "Kismet/GameplayStatics.h"
+#include "HAL/IConsoleManager.h"
+#include "UObject/UObjectIterator.h"
+
+static TAutoConsoleVariable<float> CVarHuntTreeCull(
+	TEXT("hunt.TreeCullDistance"), 0.f,
+	TEXT("Metres past which trees (instanced meshes saved with no cull distance) are not drawn. 0: never.\n")
+	TEXT("Set per scalability level in DefaultScalability.ini (sg.ViewDistanceQuality)."),
+	ECVF_Scalability);
 
 namespace HuntWorld
 {
@@ -161,9 +169,49 @@ void UHuntWorldSubsystem::DeliverNoises(float DeltaTime)
 	}
 }
 
+void UHuntWorldSubsystem::ApplyTreeCull(float DeltaTime)
+{
+	// Streaming adds tree components all the time, so look for new ones once a second.
+	TreeCullTimer -= DeltaTime;
+	const float Metres = CVarHuntTreeCull.GetValueOnGameThread();
+	if (TreeCullTimer > 0.f && Metres == AppliedTreeCull)
+	{
+		return;
+	}
+	TreeCullTimer = 1.f;
+	const bool bChanged = Metres != AppliedTreeCull;
+	AppliedTreeCull = Metres;
+	static const FName Tag(TEXT("HuntTreeCull"));
+	const int32 End = FMath::RoundToInt(Metres * 100.f);
+	UWorld* World = GetWorld();
+	for (TObjectIterator<UInstancedStaticMeshComponent> It; It; ++It)
+	{
+		UInstancedStaticMeshComponent* C = *It;
+		if (C->GetWorld() != World || !C->IsRegistered())
+		{
+			continue;
+		}
+		const bool bOurs = C->ComponentTags.Contains(Tag);
+		if (!bOurs && C->InstanceEndCullDistance != 0)
+		{
+			continue;   // ground cover, rocks, saplings: they keep their own cull distances
+		}
+		if (!bOurs)
+		{
+			C->ComponentTags.Add(Tag);
+		}
+		else if (!bChanged)
+		{
+			continue;
+		}
+		C->SetCullDistances(FMath::RoundToInt(End * 0.85f), End);
+	}
+}
+
 void UHuntWorldSubsystem::Tick(float DeltaTime)
 {
 	Super::Tick(DeltaTime);
+	ApplyTreeCull(DeltaTime);
 
 	// Wind: slowly wandering direction and gusts, unless a test locked it.
 	WindTime += DeltaTime;
