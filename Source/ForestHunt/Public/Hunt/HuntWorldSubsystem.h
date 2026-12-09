@@ -104,6 +104,9 @@ public:
 	static constexpr float Gravity = 980.665f;
 
 private:
+	void ApplyTreeCull(float DeltaTime);
+	float TreeCullTimer = 0.f;
+	float AppliedTreeCull = -1.f;
 	float Sample(const TArray<uint8>& Mask, const FVector& Location) const;
 	void LoadMasks();
 	void StepBullet(FHuntBullet& B, float Dt, bool& bDone);

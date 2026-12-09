@@ -10,10 +10,10 @@
  *
  *   UnrealEditor ForestHunt.uproject /Game/Maps/L_Forest -game -HuntPerf -HuntPerfTag=baseline
  *     [-HuntPerfSpots=forest,meadow,river,run] [-HuntPerfWait=60] [-HuntPerfFrames=300]
- *     [-HuntPerfCvars="r.ScreenPercentage=50;sg.ShadowQuality=2"] [-HuntPerfNoQuit]
+ *     [-HuntPerfCvars="r.ScreenPercentage=50;sg.ShadowQuality=2"] [-HuntPerfNoQuit] [-HuntPerfShots]
  *
  * At each spot it teleports the player, waits for streaming, records frame times (wall clock,
- * game thread, GPU) and a CSV profile, and takes a screenshot. "run" is a 25 s run from the meadow
+ * game thread, GPU) and a CSV profile (and, with -HuntPerfShots, tries a screenshot). "run" is a 25 s run from the meadow
  * toward the forest edge. Results go to Saved/Perf/<tag>.json, screenshots to Saved/Perf/<tag>/.
  */
 UCLASS()
@@ -38,6 +38,7 @@ private:
 
 	bool bActive = false;
 	bool bQuit = true;
+	bool bShots = false;
 	FString Tag;
 	float StreamWait = 60.f;
 	int32 Frames = 300;

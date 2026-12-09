@@ -62,13 +62,16 @@ void UHuntPerfRunner::OnWorldBeginPlay(UWorld& InWorld)
 	Super::OnWorldBeginPlay(InWorld);
 	const TCHAR* CL = FCommandLine::Get();
 	Tag = TEXT("standalone");
-	FParse::Value(CL, TEXT("HuntPerfTag="), Tag);
+	FParse::Value(CL, TEXT("HuntPerfTag="), Tag, false);
 	FParse::Value(CL, TEXT("HuntPerfWait="), StreamWait);
 	FParse::Value(CL, TEXT("HuntPerfFrames="), Frames);
 	bQuit = !FParse::Param(CL, TEXT("HuntPerfNoQuit"));
+	// Off by default: on Metal in fullscreen, neither HighResShot nor a back-buffer screenshot comes
+	// out (nothing written / garbled). Screenshots are taken in PIE with perf_pie.py instead.
+	bShots = FParse::Param(CL, TEXT("HuntPerfShots"));
 
 	FString SpotList = TEXT("forest,meadow,river,run");
-	FParse::Value(CL, TEXT("HuntPerfSpots="), SpotList);
+	FParse::Value(CL, TEXT("HuntPerfSpots="), SpotList, false);   // false: keep the commas
 	TArray<FString> Names;
 	SpotList.ParseIntoArray(Names, TEXT(","));
 	for (const FString& N : Names)
@@ -232,20 +235,23 @@ void UHuntPerfRunner::Tick(float DeltaTime)
 		{
 			Cmd(TEXT("csvprofile stop"));
 			Results.Add(Summary(Spots[SpotIndex].Name));
-			Go(bRun ? EPhase::Next : EPhase::Shot);
+			Go(bRun || !bShots ? EPhase::Next : EPhase::Shot);
 		}
 		break;
 	}
 
 	case EPhase::Shot:
-		ShotPath = FPaths::ConvertRelativePathToFull(FPaths::ProjectSavedDir() / TEXT("Perf") / Tag / (Spots[SpotIndex].Name + TEXT(".png")));
+		// Relative to the binary: HighResShot's filename= stops at a space, and the project path may have one.
+		ShotPath = FPaths::ProjectSavedDir() / TEXT("Perf") / Tag / (Spots[SpotIndex].Name + TEXT(".png"));
 		IFileManager::Get().Delete(*ShotPath);
-		FScreenshotRequest::RequestScreenshot(ShotPath, false, false);
+		IFileManager::Get().MakeDirectory(*FPaths::GetPath(ShotPath), true);
+		// HighResShot reads the scene colour; a plain screenshot of the Metal back buffer comes out garbled.
+		Cmd(FString::Printf(TEXT("HighResShot 1 filename=\"%s\""), *ShotPath));
 		Go(EPhase::ShotWait);
 		break;
 
 	case EPhase::ShotWait:
-		if (IFileManager::Get().FileExists(*ShotPath) || InPhase > 20.0)
+		if (IFileManager::Get().FileExists(*ShotPath) || InPhase > 30.0)
 		{
 			Go(EPhase::Next);
 		}
